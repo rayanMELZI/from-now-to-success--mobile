@@ -62,6 +62,11 @@ function dayLabel(iso: string, today: string): string {
 }
 const shortDate = (iso: string) => parseIso(iso).toLocaleDateString(DATE_LOCALE, { day: "numeric", month: "short" });
 
+/** How a planned day reads in a picker: "Yesterday · 30 Aug", "Thu 14 Aug". */
+function dayOptionLabel(iso: string, today: string): string {
+  return Math.abs(daysBetween(today, iso)) <= 1 ? `${dayLabel(iso, today)} · ${shortDate(iso)}` : dayLabel(iso, today);
+}
+
 interface Slot {
   endMinute: number;
   items: PlanBlock[];
@@ -758,10 +763,7 @@ function EmptyDay({
             title="Copy from"
             value={chosen}
             onChange={setSource}
-            options={plannedDates.map((d) => ({
-              value: d,
-              label: `${dayLabel(d, today)}${Math.abs(daysBetween(today, d)) <= 1 ? ` · ${shortDate(d)}` : ""}`,
-            }))}
+            options={plannedDates.map((d) => ({ value: d, label: dayOptionLabel(d, today) }))}
           />
           <Btn variant="ghost" label="Copy this day" icon={<Copy size={14} color={c.ink} />} onPress={() => onCopy(chosen)} loading={busy} />
         </View>
