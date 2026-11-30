@@ -431,12 +431,17 @@ function Planner() {
     });
   }
 
-  /** Keeps the day being looked at as a new preset. Errors are the sheet's to show. */
-  async function saveDayAsPreset(name: string) {
+  /**
+   * Keeps a day's plan — the one being looked at or any earlier one — as a new
+   * preset. Errors are the sheet's to show.
+   */
+  async function saveDayAsPreset(name: string, from: string) {
     if (!day) return;
-    const saved = await api<PlanPreset>("/api/plan/presets/from-day", { method: "POST", body: { name, date: day.date } });
+    const saved = await api<PlanPreset>("/api/plan/presets/from-day", { method: "POST", body: { name, date: from } });
     await invalidate(keys.presets);
-    setNotice(`Saved as the preset "${saved.name}"`);
+    setNotice(
+      from === day.date ? `Saved as the preset "${saved.name}"` : `${dayLabel(from, day.today)} saved as the preset "${saved.name}"`,
+    );
   }
 
   /** The one bridge to the game. */
@@ -510,6 +515,9 @@ function Planner() {
         presets={presets}
         habits={habits}
         dayHasPlan={blocks.length > 0}
+        date={day.date}
+        plannedDates={day.plannedDates}
+        labelDay={(iso) => dayOptionLabel(iso, day.today)}
         busy={busy}
         onChanged={() => invalidate(keys.presets)}
         onApply={applyPreset}
@@ -563,7 +571,7 @@ function Planner() {
             label="Presets"
             icon={<LayoutTemplate size={14} color={c.ink} />}
             onPress={() => setPresetsOpen(true)}
-            accessibilityLabel="Day presets: start a day from a template, or keep this one as one"
+            accessibilityLabel="Day presets: start a day from a template, or keep this day or a past one as one"
           />
         }
       />
