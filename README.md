@@ -19,6 +19,9 @@ ticking the line ticks the task.
   are validated.
 - **Check-in** — answer each scheduled habit, or reset a timer habit's clock.
 - **Plan** (opt-in) — lay the day out hour by hour and pull habits into it.
+  - **Day presets** — named templates ("Workday", "Gym day") written line by
+    line or saved from a day you planned: the one on screen or any past day,
+    picked from a list. An empty day starts from a preset in one tap.
 - **Tasks** (opt-in) — a to-do list; a task can be pulled into a line of the
   plan.
   - **Coloured tags** — up to 5 per task, 30 in all. The tag button on a row
