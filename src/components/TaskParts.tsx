@@ -493,6 +493,7 @@ export function TaskEditor({
   task,
   today,
   tagOptions,
+  groupOptions,
   onSave,
   onDelete,
   onCancel,
@@ -500,8 +501,12 @@ export function TaskEditor({
   task: Task;
   today: string;
   tagOptions?: TagOptions;
-  /** tagIds is left out without tagOptions, so the task keeps its tags. */
-  onSave: (title: string, dueDate: string | null, tagIds?: number[]) => Promise<void>;
+  groupOptions?: GroupOptions;
+  /**
+   * tagIds is left out without tagOptions, so the task keeps its tags; groupId
+   * likewise without groupOptions.
+   */
+  onSave: (title: string, dueDate: string | null, tagIds?: number[], groupId?: number | null) => Promise<void>;
   onDelete: () => void;
   onCancel: () => void;
 }) {
@@ -509,13 +514,20 @@ export function TaskEditor({
   const [title, setTitle] = useState(task.title);
   const [dueDate, setDueDate] = useState<string | null>(task.dueDate);
   const [tagIds, setTagIds] = useState<number[]>(() => task.tags.map((t) => t.id));
+  const [groupId, setGroupId] = useState<number | null>(task.groupId ?? null);
   const [busy, setBusy] = useState(false);
   const valid = titleIsValid(title);
+  const group = groupOptions?.groups.find((g) => g.id === groupId) ?? null;
 
   async function save() {
     if (!valid || busy) return;
     setBusy(true);
-    await onSave(title.trim(), dueDate, tagOptions ? liveTagIds(tagIds, tagOptions) : undefined);
+    await onSave(
+      title.trim(),
+      dueDate,
+      tagOptions ? liveTagIds(tagIds, tagOptions) : undefined,
+      groupOptions ? (group?.id ?? null) : undefined,
+    );
     setBusy(false);
   }
 
@@ -545,6 +557,23 @@ export function TaskEditor({
                 <Btn variant="ghost" label="Tag it" icon={<Tag size={15} color={c.ink} />} onPress={open} />
               )}
             </TagButton>
+          </View>
+        </Labeled>
+      )}
+      {groupOptions && (
+        <Labeled label="Group" hint="Tasks about the same problem, kept together. One group at most.">
+          <View style={{ gap: 8 }}>
+            {group && <GroupChip group={group} onRemove={() => setGroupId(null)} />}
+            <GroupButton options={groupOptions} selected={group?.id ?? null} onChange={setGroupId}>
+              {(open) => (
+                <Btn
+                  variant="ghost"
+                  label={group ? "Move to another group" : "Put it in a group"}
+                  icon={<FolderInput size={15} color={c.ink} />}
+                  onPress={open}
+                />
+              )}
+            </GroupButton>
           </View>
         </Labeled>
       )}
