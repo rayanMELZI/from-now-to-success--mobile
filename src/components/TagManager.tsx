@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Alert, Pressable, ScrollView, View } from "react-native";
-import { Settings2, Trash2, X } from "lucide-react-native";
+import { FolderPlus, Settings2, Trash2, X } from "lucide-react-native";
 import { MAX_TAGS, MAX_TAG_NAME, type TagColor, type TaskTag } from "@/lib/types";
 import { useTheme } from "@/lib/theme";
 import { TagColorSwatches, TagDot, nextTagColor, type CreateTag } from "./TagParts";
@@ -10,23 +10,30 @@ import { Field } from "./ui/Field";
 import { Segmented } from "./ui/Segmented";
 import { Txt } from "./ui/Txt";
 
-export type SortBy = "date" | "tag";
+export type SortBy = "date" | "tag" | "group";
 
-/** One tag at a time narrows both lists; "All" lifts it. Then the sort and the tags sheet. */
+/**
+ * One tag at a time narrows both lists; "All" lifts it. Then the tags sheet,
+ * a new group, and the views there is something to sort by.
+ */
 export function TagFilter({
   tags,
+  hasGroups,
   value,
   onChange,
   sortBy,
   onSort,
   onManage,
+  onNewGroup,
 }: {
   tags: TaskTag[];
+  hasGroups: boolean;
   value: number | null;
   onChange: (id: number | null) => void;
   sortBy: SortBy;
   onSort: (sortBy: SortBy) => void;
   onManage: () => void;
+  onNewGroup: () => void;
 }) {
   const { c } = useTheme();
   const chip = (key: string, active: boolean, label: string, onPress: () => void, dot?: TagColor) => (
@@ -57,34 +64,56 @@ export function TagFilter({
     </Pressable>
   );
 
+  const views = [
+    ...(hasGroups
+      ? [{ value: "group" as const, label: "By group", accessibilityLabel: "By group: each group on its own" }]
+      : []),
+    { value: "date" as const, label: "By date", accessibilityLabel: "By date: deadlines first" },
+    ...(tags.length > 0
+      ? [{ value: "tag" as const, label: "By tag", accessibilityLabel: "By tag: grouped under their tags" }]
+      : []),
+  ];
+
   return (
     <View style={{ gap: 10 }}>
       <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          accessibilityLabel="Filter by tag"
-          style={{ flex: 1 }}
-          contentContainerStyle={{ gap: 6, paddingRight: 8 }}
-        >
-          {chip("all", value === null, "All", () => onChange(null))}
-          {tags.map((tag) =>
-            chip(String(tag.id), value === tag.id, tag.name, () => onChange(value === tag.id ? null : tag.id), tag.color),
-          )}
-        </ScrollView>
-        <IconBtn label="Edit tags" onPress={onManage} size={36}>
-          <Settings2 size={18} color={c.inkSoft} />
-        </IconBtn>
+        {tags.length > 0 ? (
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            accessibilityLabel="Filter by tag"
+            style={{ flex: 1 }}
+            contentContainerStyle={{ gap: 6, paddingRight: 8 }}
+          >
+            {chip("all", value === null, "All", () => onChange(null))}
+            {tags.map((tag) =>
+              chip(String(tag.id), value === tag.id, tag.name, () => onChange(value === tag.id ? null : tag.id), tag.color),
+            )}
+          </ScrollView>
+        ) : (
+          <View style={{ flex: 1 }} />
+        )}
+        {hasGroups ? (
+          <IconBtn label="New group" onPress={onNewGroup} size={36}>
+            <FolderPlus size={18} color={c.inkSoft} />
+          </IconBtn>
+        ) : (
+          <Btn
+            variant="ghost"
+            size="sm"
+            label="New group"
+            icon={<FolderPlus size={14} color={c.ink} />}
+            onPress={onNewGroup}
+            accessibilityLabel="New group: tasks about the same problem, kept together"
+          />
+        )}
+        {tags.length > 0 && (
+          <IconBtn label="Edit tags" onPress={onManage} size={36}>
+            <Settings2 size={18} color={c.inkSoft} />
+          </IconBtn>
+        )}
       </View>
-      <Segmented
-        size="sm"
-        value={sortBy}
-        onChange={onSort}
-        options={[
-          { value: "date", label: "By date", accessibilityLabel: "By date: deadlines first" },
-          { value: "tag", label: "By tag", accessibilityLabel: "By tag: grouped under their tags" },
-        ]}
-      />
+      {views.length > 1 && <Segmented size="sm" value={sortBy} onChange={onSort} options={views} />}
     </View>
   );
 }
