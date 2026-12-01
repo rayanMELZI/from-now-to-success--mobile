@@ -6,7 +6,7 @@ import { CalendarDays, CalendarPlus, Check, Pencil, Plus, Tag, Trash2, X } from 
 import { api, errorMessage } from "@/lib/api";
 import { invalidate, keys } from "@/lib/queries";
 import { queryClient } from "@/lib/queryClient";
-import type { TagColor, Task, TaskList, TaskTag } from "@/lib/types";
+import type { TagColor, Task, TaskGroup, TaskList, TaskTag } from "@/lib/types";
 import { tw, useTheme } from "@/lib/theme";
 import { Btn, IconBtn } from "./ui/Button";
 import { Labeled } from "./ui/Field";
@@ -61,8 +61,8 @@ const patchList = (update: (list: TaskList) => TaskList) =>
  * refuses it.
  */
 export const taskActions = {
-  async add(title: string, dueDate: string | null, tagIds: number[] = []) {
-    return attempt(() => api<Task>("/api/tasks", { method: "POST", body: { title, dueDate, tagIds } }));
+  async add(title: string, dueDate: string | null, tagIds: number[] = [], groupId: number | null = null) {
+    return attempt(() => api<Task>("/api/tasks", { method: "POST", body: { title, dueDate, tagIds, groupId } }));
   },
   /** Without tagIds the task keeps the tags it has. */
   async update(id: number, title: string, dueDate: string | null, tagIds?: number[]) {
@@ -98,6 +98,32 @@ export const taskActions = {
   /** Takes it off every task; the tasks themselves stay. */
   async removeTag(id: number) {
     return attempt(() => api(`/api/tasks/tags/${id}`, { method: "DELETE" }));
+  },
+  /** Moves a task into a group (or out of any with null): shown at once, put back if refused. */
+  async setGroup(task: Task, groupId: number | null) {
+    await queryClient.cancelQueries({ queryKey: keys.tasks });
+    const move = (t: Task) => (t.id === task.id ? { ...t, groupId } : t);
+    patchList((list) => ({ ...list, open: list.open.map(move), done: list.done.map(move) }));
+    return attempt(() => api<Task>(`/api/tasks/${task.id}/group`, { method: "PUT", body: { groupId } }));
+  },
+  /** Resolves to the new group as well, so a chooser can put the task in it straight away. */
+  async addGroup(
+    name: string,
+    color: TagColor,
+    note: string | null = null,
+  ): Promise<{ group: TaskGroup | null; error: string | null }> {
+    let group: TaskGroup | null = null;
+    const error = await attempt(async () => {
+      group = await api<TaskGroup>("/api/tasks/groups", { method: "POST", body: { name, note, color } });
+    });
+    return { group, error };
+  },
+  async updateGroup(id: number, name: string, note: string | null, color: TagColor) {
+    return attempt(() => api<TaskGroup>(`/api/tasks/groups/${id}`, { method: "PUT", body: { name, note, color } }));
+  },
+  /** Its tasks fall back to the plain list — or, with withTasks, its open ones go too. */
+  async removeGroup(id: number, withTasks = false) {
+    return attempt(() => api(`/api/tasks/groups/${id}${withTasks ? "?tasks=true" : ""}`, { method: "DELETE" }), withTasks);
   },
   /** A plan line that stood for it keeps its title, but loses the link. */
   async remove(id: number) {
