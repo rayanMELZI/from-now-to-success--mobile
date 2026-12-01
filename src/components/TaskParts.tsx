@@ -2,7 +2,7 @@ import { useState, type ReactNode } from "react";
 import { Platform, Pressable, View } from "react-native";
 import { DateTimePickerAndroid } from "@react-native-community/datetimepicker";
 import * as Haptics from "expo-haptics";
-import { CalendarDays, CalendarPlus, Check, Pencil, Plus, Tag, Trash2, X } from "lucide-react-native";
+import { CalendarDays, CalendarPlus, Check, FolderInput, Pencil, Plus, Tag, Trash2, X } from "lucide-react-native";
 import { api, errorMessage } from "@/lib/api";
 import { invalidate, keys } from "@/lib/queries";
 import { queryClient } from "@/lib/queryClient";
@@ -15,6 +15,7 @@ import { RichField, RichText } from "./ui/RichText";
 import { Txt } from "./ui/Txt";
 import { plainText } from "@/lib/richText";
 import { ChosenTags, TagChip, TagChooser, type CreateTag } from "./TagParts";
+import { GroupChip, GroupChooser, type CreateGroup } from "./GroupParts";
 
 /** The longest a stored title may be, formatting marks included (as on the server). */
 export const MAX_TASK_TITLE = 120;
@@ -209,11 +210,14 @@ export function TaskRow({
   onToggle,
   onPress,
   dimmed = false,
+  group = null,
   children,
 }: {
   task: Task;
   today: string;
   onToggle: () => void;
+  /** Its group, shown as a label — left out where the list is already grouped. */
+  group?: TaskGroup | null;
   /** Tapping the text — editing, on the tasks tab. */
   onPress?: () => void;
   /** Drawn back without being disabled — e.g. already on today's plan. */
@@ -231,9 +235,10 @@ export function TaskRow({
           color={task.done ? "faint" : "ink"}
           strike={task.done}
         />
-        {((task.dueDate && !task.done) || task.tags.length > 0) && (
+        {((task.dueDate && !task.done) || task.tags.length > 0 || group) && (
           <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", columnGap: 8, rowGap: 4 }}>
             {task.dueDate && !task.done && <DueChip due={task.dueDate} today={today} />}
+            {group && <GroupChip group={group} />}
             {task.tags.map((tag) => (
               <TagChip key={tag.id} tag={tag} />
             ))}
@@ -303,6 +308,44 @@ export interface TagOptions {
   onDismissError?: () => void;
 }
 
+/** What a form needs to put a task in a group: the user's groups, and a way to make one. */
+export interface GroupOptions {
+  groups: TaskGroup[];
+  onCreate: CreateGroup;
+  error?: string | null;
+  onDismissError?: () => void;
+}
+
+/** "Put it in a group" for a form: a button that opens the group list. */
+function GroupButton({
+  options,
+  selected,
+  onChange,
+  children,
+}: {
+  options: GroupOptions;
+  selected: number | null;
+  onChange: (id: number | null) => void;
+  children: (open: () => void) => ReactNode;
+}) {
+  const [choosing, setChoosing] = useState(false);
+  return (
+    <>
+      {children(() => setChoosing(true))}
+      <GroupChooser
+        open={choosing}
+        onClose={() => setChoosing(false)}
+        groups={options.groups}
+        selected={selected}
+        onChange={onChange}
+        onCreate={options.onCreate}
+        error={options.error}
+        onDismissError={options.onDismissError}
+      />
+    </>
+  );
+}
+
 /** "Tag it" for a form: a button that opens the checklist. */
 function TagButton({
   options,
@@ -344,12 +387,18 @@ export function TaskQuickAdd({
   today,
   onAdd,
   tagOptions,
+  groupOptions,
+  placeholder = "Something to get done…",
   compact = false,
 }: {
   today: string;
-  onAdd: (title: string, dueDate: string | null, tagIds: number[]) => Promise<boolean>;
+  onAdd: (title: string, dueDate: string | null, tagIds: number[], groupId: number | null) => Promise<boolean>;
   /** With these, a tag button joins the line (never in compact mode). */
   tagOptions?: TagOptions;
+  /** With these, a group button joins the line (never in compact mode). */
+  groupOptions?: GroupOptions;
+  /** Hint shown in the empty field. */
+  placeholder?: string;
   /** Inside the plan: no deadline, just the title. */
   compact?: boolean;
 }) {
@@ -357,15 +406,20 @@ export function TaskQuickAdd({
   const [title, setTitle] = useState("");
   const [dueDate, setDueDate] = useState<string | null>(null);
   const [tagIds, setTagIds] = useState<number[]>([]);
+  const [groupId, setGroupId] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
   const withTags = !compact && tagOptions !== undefined;
+  const withGroups = !compact && groupOptions !== undefined;
+  // A group deleted meanwhile simply falls away.
+  const group = (withGroups && groupOptions.groups.find((g) => g.id === groupId)) || null;
 
   async function submit() {
     const trimmed = title.trim();
     if (!titleIsValid(trimmed) || busy) return;
     setBusy(true);
-    const ok = await onAdd(trimmed, dueDate, liveTagIds(tagIds, tagOptions));
+    const ok = await onAdd(trimmed, dueDate, liveTagIds(tagIds, tagOptions), group?.id ?? null);
     setBusy(false);
+    // The group stays chosen: tasks about one problem tend to come in a row.
     if (ok) {
       setTitle("");
       setDueDate(null);
@@ -383,7 +437,7 @@ export function TaskQuickAdd({
             value={title}
             onChangeText={setTitle}
             maxLength={MAX_TASK_TITLE}
-            placeholder="Something to get done…"
+            placeholder={placeholder}
             accessibilityLabel="New task"
             returnKeyType="done"
             submitBehavior="submit"
@@ -404,6 +458,15 @@ export function TaskQuickAdd({
             )}
           </TagButton>
         )}
+        {withGroups && (
+          <GroupButton options={groupOptions} selected={group?.id ?? null} onChange={setGroupId}>
+            {(open) => (
+              <IconBtn label="Put it in a group" onPress={open} bordered size={46}>
+                <FolderInput size={18} color={c.inkSoft} />
+              </IconBtn>
+            )}
+          </GroupButton>
+        )}
         <IconBtn
           label="Add task"
           onPress={() => void submit()}
@@ -415,7 +478,12 @@ export function TaskQuickAdd({
         </IconBtn>
       </View>
       {!compact && dueDate && <DueField value={dueDate} onChange={setDueDate} today={today} />}
-      {withTags && <ChosenTags tags={tagOptions.tags} selected={tagIds} onChange={setTagIds} />}
+      {(group || (withTags && tagIds.length > 0)) && (
+        <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 6 }}>
+          {group && <GroupChip group={group} onRemove={() => setGroupId(null)} />}
+          {withTags && <ChosenTags tags={tagOptions.tags} selected={tagIds} onChange={setTagIds} />}
+        </View>
+      )}
     </View>
   );
 }
