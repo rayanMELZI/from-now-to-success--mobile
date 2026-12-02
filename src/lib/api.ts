@@ -133,6 +133,32 @@ export async function api<T>(
   return (text ? JSON.parse(text) : undefined) as T;
 }
 
+/**
+ * A signed-in GET whose body is a file, not JSON — the data export. Same
+ * token refresh as api(); resolves to the raw bytes.
+ */
+export async function apiBytes(path: string): Promise<Uint8Array> {
+  const doFetch = () =>
+    send(path, { method: "GET", headers: accessToken ? { Authorization: `Bearer ${accessToken}` } : {} });
+  const tokenUsed = accessToken;
+  let res = await doFetch();
+  if (res.status === 401) {
+    if (accessToken !== tokenUsed) res = await doFetch();
+    else if (await tryRefresh()) res = await doFetch();
+  }
+  if (!res.ok) {
+    let message = `Request failed (${res.status})`;
+    try {
+      const body = await res.json();
+      if (body?.message) message = body.message;
+    } catch {
+      /* non-JSON error body */
+    }
+    throw new ApiError(res.status, message);
+  }
+  return new Uint8Array(await res.arrayBuffer());
+}
+
 /* --------------------------------------------------------------------- auth */
 
 export async function login(email: string, password: string): Promise<UserInfo> {
