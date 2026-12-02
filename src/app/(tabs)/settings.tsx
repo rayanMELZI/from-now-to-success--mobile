@@ -18,6 +18,7 @@ import {
 import { api, errorMessage } from "@/lib/api";
 import { useAuth, useUser } from "@/lib/auth";
 import { API_URL } from "@/lib/config";
+import { exportData, type ExportFormat } from "@/lib/export";
 import {
   disableReminders,
   enableReminders,
@@ -91,6 +92,7 @@ export default function SettingsScreen() {
   const { show: showGuide } = useOnboarding();
 
   const [timezone, setTimezone] = useState(user.timezone);
+  const [exporting, setExporting] = useState<ExportFormat | null>(null);
   const [reminderHour, setReminderHour] = useState(user.reminderHour);
   const [dayEndHour, setDayEndHour] = useState(user.dayEndHour);
   const [weekStartDay, setWeekStartDay] = useState(user.weekStartDay);
@@ -173,6 +175,18 @@ export default function SettingsScreen() {
     }
     setRemindersOn(true);
     await syncReminders(user);
+  }
+
+  async function exportAll(format: ExportFormat) {
+    setExporting(format);
+    setError(null);
+    try {
+      await exportData(format);
+    } catch (err) {
+      setError(errorMessage(err, "The export failed"));
+    } finally {
+      setExporting(null);
+    }
   }
 
   const detected = deviceTimezone();
@@ -343,6 +357,32 @@ export default function SettingsScreen() {
           )}
         </Card>
       )}
+
+      <Card style={{ gap: 12 }}>
+        <Txt weight="600">Your data</Txt>
+        <Txt variant="small" color="soft">
+          Download everything you&apos;ve put in: habits, every check-in and the reasons you gave for a miss, timer runs,
+          your daily plans, presets and tasks. The ZIP holds spreadsheet-ready CSV files — including how often each habit
+          gets done on each day of the week — plus the full JSON. Save it to your files or send it on from the share
+          sheet.
+        </Txt>
+        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+          <Btn
+            label={exporting === "zip" ? "Preparing…" : "Download my data (ZIP)"}
+            icon={<Download size={15} color="#fff" />}
+            loading={exporting === "zip"}
+            disabled={exporting !== null}
+            onPress={() => void exportAll("zip")}
+          />
+          <Btn
+            variant="ghost"
+            label={exporting === "json" ? "Preparing…" : "JSON only"}
+            loading={exporting === "json"}
+            disabled={exporting !== null}
+            onPress={() => void exportAll("json")}
+          />
+        </View>
+      </Card>
 
       <Card style={{ gap: 12 }}>
         <Txt weight="600">Account</Txt>
