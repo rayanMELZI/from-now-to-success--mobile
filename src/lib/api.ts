@@ -37,9 +37,9 @@ interface AuthPayload {
 const TIMEOUT_MS = 15_000;
 
 /** One door for every request, so connectivity has a single source of truth. */
-async function send(path: string, init: RequestInit): Promise<Response> {
+async function send(path: string, init: RequestInit, timeoutMs = TIMEOUT_MS): Promise<Response> {
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
     const res = await fetch(API_URL + path, {
       ...init,
@@ -139,7 +139,8 @@ export async function api<T>(
  */
 export async function apiBytes(path: string): Promise<Uint8Array> {
   const doFetch = () =>
-    send(path, { method: "GET", headers: accessToken ? { Authorization: `Bearer ${accessToken}` } : {} });
+    // A whole export is built on the fly: give it longer than a plain request.
+    send(path, { method: "GET", headers: accessToken ? { Authorization: `Bearer ${accessToken}` } : {} }, 120_000);
   const tokenUsed = accessToken;
   let res = await doFetch();
   if (res.status === 401) {
