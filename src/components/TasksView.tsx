@@ -80,8 +80,7 @@ export function TasksView() {
   }
 
   const overdue = list.open.filter((t) => t.dueDate !== null && t.dueDate < list.today).length;
-  // An offline copy saved before groups existed has none.
-  const allGroups = list.groups ?? [];
+  const allGroups = list.groups;
   // A view with nothing to sort by falls back to dates.
   const view: SortBy =
     (sortBy === "tag" && list.tags.length === 0) || (sortBy === "group" && allGroups.length === 0) ? "date" : sortBy;
