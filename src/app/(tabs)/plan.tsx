@@ -62,6 +62,11 @@ function dayLabel(iso: string, today: string): string {
 }
 const shortDate = (iso: string) => parseIso(iso).toLocaleDateString(DATE_LOCALE, { day: "numeric", month: "short" });
 
+/** How a planned day reads in a picker: "Yesterday · 30 Aug", "Thu 14 Aug". */
+function dayOptionLabel(iso: string, today: string): string {
+  return Math.abs(daysBetween(today, iso)) <= 1 ? `${dayLabel(iso, today)} · ${shortDate(iso)}` : dayLabel(iso, today);
+}
+
 interface Slot {
   endMinute: number;
   items: PlanBlock[];
@@ -426,12 +431,17 @@ function Planner() {
     });
   }
 
-  /** Keeps the day being looked at as a new preset. Errors are the sheet's to show. */
-  async function saveDayAsPreset(name: string) {
+  /**
+   * Keeps a day's plan — the one being looked at or any earlier one — as a new
+   * preset. Errors are the sheet's to show.
+   */
+  async function saveDayAsPreset(name: string, from: string) {
     if (!day) return;
-    const saved = await api<PlanPreset>("/api/plan/presets/from-day", { method: "POST", body: { name, date: day.date } });
+    const saved = await api<PlanPreset>("/api/plan/presets/from-day", { method: "POST", body: { name, date: from } });
     await invalidate(keys.presets);
-    setNotice(`Saved as the preset "${saved.name}"`);
+    setNotice(
+      from === day.date ? `Saved as the preset "${saved.name}"` : `${dayLabel(from, day.today)} saved as the preset "${saved.name}"`,
+    );
   }
 
   /** The one bridge to the game. */
@@ -505,6 +515,9 @@ function Planner() {
         presets={presets}
         habits={habits}
         dayHasPlan={blocks.length > 0}
+        date={day.date}
+        plannedDates={day.plannedDates}
+        labelDay={(iso) => dayOptionLabel(iso, day.today)}
         busy={busy}
         onChanged={() => invalidate(keys.presets)}
         onApply={applyPreset}
@@ -558,7 +571,7 @@ function Planner() {
             label="Presets"
             icon={<LayoutTemplate size={14} color={c.ink} />}
             onPress={() => setPresetsOpen(true)}
-            accessibilityLabel="Day presets: start a day from a template, or keep this one as one"
+            accessibilityLabel="Day presets: start a day from a template, or keep this day or a past one as one"
           />
         }
       />
@@ -758,10 +771,7 @@ function EmptyDay({
             title="Copy from"
             value={chosen}
             onChange={setSource}
-            options={plannedDates.map((d) => ({
-              value: d,
-              label: `${dayLabel(d, today)}${Math.abs(daysBetween(today, d)) <= 1 ? ` · ${shortDate(d)}` : ""}`,
-            }))}
+            options={plannedDates.map((d) => ({ value: d, label: dayOptionLabel(d, today) }))}
           />
           <Btn variant="ghost" label="Copy this day" icon={<Copy size={14} color={c.ink} />} onPress={() => onCopy(chosen)} loading={busy} />
         </View>

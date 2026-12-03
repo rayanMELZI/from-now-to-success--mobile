@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { View } from "react-native";
-import { ArrowLeft, Bookmark, LayoutTemplate, Pencil, Plus, Trash2, X } from "lucide-react-native";
+import { ArrowLeft, Bookmark, CalendarDays, LayoutTemplate, Pencil, Plus, Trash2, X } from "lucide-react-native";
 import { api, errorMessage } from "@/lib/api";
 import { plainText } from "@/lib/richText";
 import { formatMinute, type Habit, type PlanPreset } from "@/lib/types";
@@ -52,7 +52,8 @@ const draftLine = (minute: number, title = "", habitId: number | null = null): D
 
 /**
  * Everything about presets in one sheet: the list, using one on the day being
- * looked at, saving that day as a new one, and editing or deleting them.
+ * looked at, saving that day — or any day already planned — as a new one, and
+ * editing or deleting them.
  */
 export function PresetsSheet({
   open,
@@ -60,6 +61,9 @@ export function PresetsSheet({
   presets,
   habits,
   dayHasPlan,
+  date,
+  plannedDates,
+  labelDay,
   busy,
   onChanged,
   onApply,
@@ -71,16 +75,24 @@ export function PresetsSheet({
   habits: Habit[];
   /** A preset only ever goes onto an empty day; with a plan, it can be saved instead. */
   dayHasPlan: boolean;
+  /** The day being looked at. */
+  date: string;
+  /** Every day that has a plan, most recent first — what a preset can be saved from. */
+  plannedDates: string[];
+  /** How a day reads in the picker ("Yesterday · 30 Aug"). */
+  labelDay: (iso: string) => string;
   busy: boolean;
   /** The list changed on the server: read it again. */
   onChanged: () => Promise<unknown>;
   onApply: (preset: PlanPreset) => Promise<void>;
-  onSaveDay: (name: string) => Promise<void>;
+  /** Saves the plan of `date` as a preset named `name`. */
+  onSaveDay: (name: string, date: string) => Promise<void>;
 }) {
   const { c } = useTheme();
   // null: the list; "new": a blank preset; a preset: that one being edited.
   const [editing, setEditing] = useState<PlanPreset | "new" | null>(null);
   const [saveName, setSaveName] = useState("");
+  const [source, setSource] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [working, setWorking] = useState(false);
@@ -111,11 +123,19 @@ export function PresetsSheet({
       await onChanged();
     });
 
+  // The day on screen when it has a plan — that is what "save this day"
+  // means — otherwise the latest planned day before it, the one most likely
+  // worth keeping; failing that, the nearest later one.
+  const sources = dayHasPlan && !plannedDates.includes(date) ? [date, ...plannedDates] : plannedDates;
+  const fallback = dayHasPlan ? date : (sources.find((d) => d < date) ?? sources[sources.length - 1] ?? null);
+  // A day emptied since it was picked drops off the list; never stay stuck on it.
+  const chosen = source !== null && sources.includes(source) ? source : fallback;
+
   const saveDay = () =>
     attempt(async () => {
       const name = saveName.trim();
-      if (!name) return;
-      await onSaveDay(name);
+      if (!name || !chosen) return;
+      await onSaveDay(name, chosen);
       setSaveName("");
     });
 
@@ -202,21 +222,34 @@ export function PresetsSheet({
           )}
 
           <View style={{ gap: 10, borderTopWidth: 1, borderTopColor: c.line, paddingTop: 12 }}>
-            {dayHasPlan && (
-              <View style={{ flexDirection: "row", alignItems: "flex-end", gap: 8 }}>
-                <View style={{ flex: 1 }}>
-                  <Labeled label="Save this day as a preset">
-                    <Field
-                      value={saveName}
-                      onChangeText={setSaveName}
-                      maxLength={MAX_NAME}
-                      placeholder="Workday"
-                      returnKeyType="done"
-                      onSubmitEditing={() => void saveDay()}
-                    />
-                  </Labeled>
+            {chosen && (
+              <View style={{ gap: 8 }}>
+                {/* A past day that went well is as good a template as today:
+                    any planned day can be kept, not just the one on screen. */}
+                <Labeled label="Save a day as a preset">
+                  <SelectField
+                    title="Which day to save"
+                    value={chosen}
+                    onChange={setSource}
+                    icon={<CalendarDays size={15} color={c.inkFaint} />}
+                    options={sources.map((d) => ({ value: d, label: `${labelDay(d)}${d === date ? " (this day)" : ""}` }))}
+                  />
+                </Labeled>
+                  <View style={{ flexDirection: "row", alignItems: "flex-end", gap: 8 }}>
+                  <View style={{ flex: 1 }}>
+                    <Labeled label="Name">
+                      <Field
+                        value={saveName}
+                        onChangeText={setSaveName}
+                        maxLength={MAX_NAME}
+                        placeholder="Workday"
+                        returnKeyType="done"
+                        onSubmitEditing={() => void saveDay()}
+                      />
+                    </Labeled>
+                  </View>
+                  <Btn label="Save" icon={<Bookmark size={14} color="#fff" />} onPress={() => void saveDay()} disabled={disabled || !saveName.trim()} />
                 </View>
-                <Btn label="Save" icon={<Bookmark size={14} color="#fff" />} onPress={() => void saveDay()} disabled={disabled || !saveName.trim()} />
               </View>
             )}
             <Btn variant="ghost" label="New preset" icon={<Plus size={15} color={c.ink} />} onPress={() => setEditing("new")} disabled={disabled} />
