@@ -38,9 +38,9 @@ interface AuthPayload {
 const TIMEOUT_MS = 15_000;
 
 /** One door for every request, so connectivity has a single source of truth. */
-async function send(path: string, init: RequestInit): Promise<Response> {
+async function send(path: string, init: RequestInit, timeoutMs = TIMEOUT_MS): Promise<Response> {
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
     const res = await fetch(API_URL + path, {
       ...init,
@@ -136,6 +136,33 @@ export async function api<T>(
   if (res.status === 204) return undefined as T;
   const text = await res.text();
   return (text ? JSON.parse(text) : undefined) as T;
+}
+
+/**
+ * A signed-in GET whose body is a file, not JSON — the data export. Same
+ * token refresh as api(); resolves to the raw bytes.
+ */
+export async function apiBytes(path: string): Promise<Uint8Array> {
+  const doFetch = () =>
+    // A whole export is built on the fly: give it longer than a plain request.
+    send(path, { method: "GET", headers: accessToken ? { Authorization: `Bearer ${accessToken}` } : {} }, 120_000);
+  const tokenUsed = accessToken;
+  let res = await doFetch();
+  if (res.status === 401) {
+    if (accessToken !== tokenUsed) res = await doFetch();
+    else if (await tryRefresh()) res = await doFetch();
+  }
+  if (!res.ok) {
+    let message = `Request failed (${res.status})`;
+    try {
+      const body = await res.json();
+      if (body?.message) message = body.message;
+    } catch {
+      /* non-JSON error body */
+    }
+    throw new ApiError(res.status, message);
+  }
+  return new Uint8Array(await res.arrayBuffer());
 }
 
 /* --------------------------------------------------------------------- auth */

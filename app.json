@@ -57,7 +57,8 @@
             "extraProguardRules": "-keep class expo.modules.fntsupdater.** { *; }\n-keep class expo.modules.fntswidget.** { *; }"
           }
         }
-      ]
+      ],
+      "expo-sharing"
     ],
     "experiments": {
       "typedRoutes": true,

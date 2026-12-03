@@ -40,11 +40,15 @@ export const usePlanPresets = () =>
 
 export const fetchTasks = () => api<TaskList>("/api/tasks");
 
-/** A list saved on the phone before tags existed has none: read it as untagged. */
+/**
+ * A list saved on the phone before tags or groups existed has none: read it
+ * as untagged and ungrouped.
+ */
 function withTags(list: TaskList): TaskList {
-  if (list.tags && list.open.every((t) => t.tags) && list.done.every((t) => t.tags)) return list;
-  const tag = (t: Task): Task => ({ ...t, tags: t.tags ?? [] });
-  return { ...list, tags: list.tags ?? [], open: list.open.map(tag), done: list.done.map(tag) };
+  const whole = (t: Task) => t.tags !== undefined && t.groupId !== undefined;
+  if (list.tags && list.groups && list.open.every(whole) && list.done.every(whole)) return list;
+  const fill = (t: Task): Task => ({ ...t, tags: t.tags ?? [], groupId: t.groupId ?? null });
+  return { ...list, tags: list.tags ?? [], groups: list.groups ?? [], open: list.open.map(fill), done: list.done.map(fill) };
 }
 
 /** Only asked for while the tasks list is turned on. */

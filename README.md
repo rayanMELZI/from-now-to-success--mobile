@@ -27,9 +27,19 @@ ticking the line ticks the task.
   - **Coloured tags** — up to 5 per task, 30 in all. The tag button on a row
     opens a checklist: each tick is saved at once, typing finds a tag and
     Enter makes a new one in the next unused colour.
-  - Filter by a tag, sort **by date** or **by tag** (remembered on the
-    phone), and rename, recolour or delete tags from the Tags sheet.
+  - **Groups** — gather the tasks about one problem ("Move flat"): a name, a
+    note and a colour, one group per task, 50 in all. The **By group** view
+    shows each group as a card that folds away (remembered on the phone), with
+    its own add button and editor; deleting a group keeps its tasks or takes
+    its open ones with it. A task moves from its folder button, its editor, or
+    is added straight into a group from the quick add.
+  - Filter by a tag, view **by group**, **by date** or **by tag** (remembered
+    on the phone), and rename, recolour or delete tags from the Tags sheet.
 - **Stats** — points, level, streaks and the last 30 days.
+- **Your data** — Settings › Your data downloads everything you have put in
+  (habits, check-ins and reasons, timer runs, plans, presets, tasks), as a ZIP
+  of spreadsheet-ready CSV files plus the JSON, or the JSON alone, and opens
+  the share sheet to save or send it.
 - **Formatted text** everywhere you write: habit names and notes, plan lines,
   task titles and the reason for a miss. While typing, a bar under the field
   makes the selected words **bold**, _italic_, ~~struck~~, underlined or

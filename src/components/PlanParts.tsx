@@ -18,6 +18,8 @@ import { DateTimeInput } from "./ui/Pickers";
 import { RichField, RichText } from "./ui/RichText";
 import { Txt } from "./ui/Txt";
 import { HabitPicker } from "./HabitPicker";
+import { GroupDot } from "./GroupParts";
+import { useTaskList } from "@/lib/queries";
 
 export const DAY_MINUTES = 24 * 60;
 const SHIFT_PRESETS = [5, 10, 15, 30, 60];
@@ -475,11 +477,14 @@ function TaskPills({
   onToggle: (task: Task) => void;
 }) {
   const { c, tone } = useTheme();
+  // Already in the cache: the pills are only drawn from the tasks list.
+  const groups = useTaskList().data?.groups ?? [];
   return (
     <ScrollView style={{ maxHeight: 132 }} nestedScrollEnabled keyboardShouldPersistTaps="handled">
       <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
         {tasks.map((task) => {
           const on = task.id === selectedId;
+          const group = groups.find((g) => g.id === task.groupId) ?? null;
           return (
             <Pressable
               key={task.id}
@@ -501,6 +506,7 @@ function TaskPills({
               })}
             >
               {on ? <Check size={12} color={tone.accent.text} /> : <CircleCheckBig size={12} color={c.inkFaint} />}
+              {group && <GroupDot group={group} size={11} />}
               <RichText
                 source={task.title}
                 variant="small"
